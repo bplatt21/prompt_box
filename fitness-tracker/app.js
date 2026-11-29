@@ -701,7 +701,7 @@ function renderMetricDetail(goal) {
   ${renderMeter(pct, achieved, achieved ? 'Goal reached' : `${pct}% to goal`)}`;
 
   const hasBreakdown = entries.some(e => Array.isArray(e.values) && e.values.length > 1);
-  const showReps = isWeightUnit(goal.unit);
+  const showReps = isWeightUnit(goal.unit) || entries.some(e => e.reps != null);
 
   const rows = entries.map(e => `
     <tr>
@@ -1120,11 +1120,9 @@ function renderLogEntryModal() {
       <label>Value (${escapeHtml((goal.unit || 'unit').trim())})
         <input type="number" name="value" step="any" value="${editValues.length ? editValues[0] : ''}" required />
       </label>
-      ${isWeightUnit(goal.unit) ? `
       <label>Reps (optional)
         <input type="number" name="reps" step="1" min="1" value="${editEntry && editEntry.reps != null ? editEntry.reps : ''}" />
       </label>
-      <p class="field-hint">How many reps at that weight, if you want to note it.</p>` : ''}
       <div class="value-fields-wrap">${extraValueRows}</div>
       <button type="button" class="btn btn-ghost btn-sm add-value-btn" data-action="add-value-field">+ Add another value</button>
       <p class="field-hint">Add one value per attempt/set — the highest one becomes this entry's value.</p>
