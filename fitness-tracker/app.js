@@ -700,12 +700,20 @@ function renderMetricDetail(goal) {
   </div>
   ${renderMeter(pct, achieved, achieved ? 'Goal reached' : `${pct}% to goal`)}`;
 
-  const showSets = entries.some(e => e.reps != null || (Array.isArray(e.values) && e.values.length > 1));
+  const weightGoal = isWeightUnit(goal.unit);
+  const showSets = weightGoal
+    ? entries.some(e => e.reps != null)
+    : entries.some(e => e.reps != null || (Array.isArray(e.values) && e.values.length > 1));
 
   const rows = entries.map(e => {
-    const setsDisplay = Array.isArray(e.values) && e.values.length > 1
-      ? escapeHtml(e.values.join(' + '))
-      : (e.reps != null ? e.reps : '—');
+    let setsDisplay;
+    if (weightGoal) {
+      setsDisplay = e.reps != null ? e.reps : '—';
+    } else {
+      setsDisplay = Array.isArray(e.values) && e.values.length > 1
+        ? escapeHtml(e.values.join(' + '))
+        : (e.reps != null ? e.reps : '—');
+    }
     return `
     <tr>
       <td>${escapeHtml(formatDateLabel(e.date))}</td>
@@ -719,7 +727,7 @@ function renderMetricDetail(goal) {
   }).join('');
 
   const table = entries.length
-    ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Value</th>${showSets ? '<th>Sets</th>' : ''}<th>Note</th><th></th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ? `<div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Value</th>${showSets ? `<th>${weightGoal ? 'Reps' : 'Sets'}</th>` : ''}<th>Note</th><th></th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : '<p class="empty-state">No entries yet.</p>';
 
   return `
