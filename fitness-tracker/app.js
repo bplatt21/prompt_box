@@ -705,18 +705,18 @@ function renderMetricDetail(goal) {
   ${renderMeter(pct, achieved, achieved ? 'Goal reached' : `${pct}% to goal`)}`;
 
   const weightGoal = isWeightUnit(goal.unit);
-  const showSets = weightGoal
-    ? entries.some(e => e.reps != null)
-    : entries.some(e => e.reps != null || (Array.isArray(e.values) && e.values.length > 1));
+  const showSets = entries.some(e => e.reps != null || (Array.isArray(e.values) && e.values.length > 1));
 
   const rows = entries.map(e => {
     let setsDisplay;
-    if (weightGoal) {
-      setsDisplay = e.reps != null ? e.reps : '—';
+    if (weightGoal && Array.isArray(e.values) && e.values.length > 1) {
+      const maxIdx = e.values.indexOf(Math.max(...e.values));
+      const reps = e.values.filter((_, i) => i !== maxIdx);
+      setsDisplay = reps.length ? escapeHtml(reps.join(' + ')) : '—';
+    } else if (!weightGoal && Array.isArray(e.values) && e.values.length > 1) {
+      setsDisplay = escapeHtml(e.values.join(' + '));
     } else {
-      setsDisplay = Array.isArray(e.values) && e.values.length > 1
-        ? escapeHtml(e.values.join(' + '))
-        : (e.reps != null ? e.reps : '—');
+      setsDisplay = e.reps != null ? e.reps : '—';
     }
     return `
     <tr>
