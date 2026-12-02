@@ -210,6 +210,10 @@ function migrateState(parsed) {
         en.value = Math.max(...en.values);
       }
     });
+    if (g.type === 'metric' && g.direction === 'decrease' && g.entries.length > 0) {
+      const baseline = [...g.entries].sort((a, b) => a.date.localeCompare(b.date))[0].value;
+      if (baseline != null && baseline < g.target) g.direction = 'increase';
+    }
   });
 
   return parsed;
@@ -1084,8 +1088,8 @@ function renderAddGoalModal() {
         </label>
         <label>Direction
           <select name="direction">
-            <option value="decrease">Go down to target</option>
             <option value="increase">Go up to target</option>
+            <option value="decrease">Go down to target</option>
           </select>
         </label>
         <label>Target value
