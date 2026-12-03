@@ -369,15 +369,16 @@ const CHART_H = 260;
 const CHART_PAD = { top: 24, right: 24, bottom: 32, left: 46 };
 const STACK_COLORS = ['var(--stack-1)', 'var(--stack-2)', 'var(--stack-3)', 'var(--stack-4)', 'var(--stack-5)', 'var(--stack-6)'];
 
-function segmentsFor(entry) {
+function segmentsFor(entry, weightGoal) {
+  if (weightGoal) return [entry.value];
   return Array.isArray(entry.values) && entry.values.length ? entry.values : [entry.value];
 }
 
-function computeBarChartLayout(entries, target) {
+function computeBarChartLayout(entries, target, weightGoal) {
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   const innerW = CHART_W - CHART_PAD.left - CHART_PAD.right;
   const innerH = CHART_H - CHART_PAD.top - CHART_PAD.bottom;
-  const totals = sorted.map(e => segmentsFor(e).reduce((sum, v) => sum + v, 0));
+  const totals = sorted.map(e => segmentsFor(e, weightGoal).reduce((sum, v) => sum + v, 0));
   const max = (Math.max(target != null ? target : 0, ...totals, 0) || 1) * 1.15;
   const min = 0;
   const n = sorted.length;
@@ -385,7 +386,7 @@ function computeBarChartLayout(entries, target) {
   const barW = Math.max(8, Math.min(slotW * 0.55, 56));
   const yFor = (v) => CHART_PAD.top + innerH - (v / max) * innerH;
   const bars = sorted.map((e, i) => {
-    const segs = segmentsFor(e);
+    const segs = segmentsFor(e, weightGoal);
     const cx = CHART_PAD.left + slotW * (i + 0.5);
     let cumulative = 0;
     const rects = segs.map((v, si) => {
@@ -408,7 +409,7 @@ function computeBarChartLayout(entries, target) {
 }
 
 function chartSpecForGoal(goal) {
-  return { entries: goal.entries, target: goal.target, unit: goal.unit || '', name: goal.name };
+  return { entries: goal.entries, target: goal.target, unit: goal.unit || '', name: goal.name, weightGoal: isWeightUnit(goal.unit) };
 }
 
 function chartSpecForBmi() {
@@ -440,7 +441,7 @@ function renderChartBlock(kind, id) {
   if (!spec || !spec.entries.length) {
     return '<div class="chart-empty">No entries yet — log your first one below to start your trend line.</div>';
   }
-  const layout = computeBarChartLayout(spec.entries, spec.target);
+  const layout = computeBarChartLayout(spec.entries, spec.target, spec.weightGoal);
   const { bars, max, min } = layout;
   const unit = unitSuffix(spec.unit);
   const targetLine = spec.target != null ? (() => {
@@ -482,7 +483,7 @@ function wireCharts() {
     const id = wrap.dataset.chartId;
     const spec = getChartSpec(kind, id);
     if (!spec || !spec.entries.length) return;
-    const layout = computeBarChartLayout(spec.entries, spec.target);
+    const layout = computeBarChartLayout(spec.entries, spec.target, spec.weightGoal);
     const svg = wrap.querySelector('.chart-svg');
     const hoverCol = wrap.querySelector('.chart-hover-col');
     const tooltip = wrap.querySelector('.chart-tooltip');
@@ -1123,6 +1124,9 @@ function renderLogEntryModal() {
     </div>`).join('');
 
   if (goal.type === 'metric') {
+    const isWeight = isWeightUnit(goal.unit);
+    const unitLabel = escapeHtml((goal.unit || 'unit').trim());
+    const repsForEdit = editEntry && editEntry.reps != null ? editEntry.reps : '';
     return `
     <form data-form="log-metric-entry" data-goal-id="${goal.id}" ${editEntry ? `data-entry-id="${editEntry.id}"` : ''}>
       <h2>${editEntry ? 'Edit measurement' : 'Log a measurement'}</h2>
@@ -1132,12 +1136,16 @@ function renderLogEntryModal() {
         : `<label>Date
         <input type="date" name="date" value="${todayStr()}" max="${todayStr()}" required />
       </label>`}
-      <label>Value (${escapeHtml((goal.unit || 'unit').trim())})
+      <label>${isWeight ? `Weight (${unitLabel})` : `Value (${unitLabel})`}
         <input type="number" name="value" step="any" value="${editValues.length ? editValues[0] : ''}" required />
       </label>
+      ${isWeight ? `
+      <label>Reps (optional)
+        <input type="number" name="reps" step="1" min="1" value="${repsForEdit}" />
+      </label>` : `
       <div class="value-fields-wrap">${extraValueRows}</div>
       <button type="button" class="btn btn-ghost btn-sm add-value-btn" data-action="add-value-field">+ Add another set</button>
-      <p class="field-hint">Add one value per set — the highest becomes this entry's value.</p>
+      <p class="field-hint">Add one value per set — the highest becomes this entry's value.</p>`}
       <label>Screenshot ${editEntry && editEntry.image ? '' : '(optional)'}
         <input type="file" name="image" accept="image/*" />
       </label>
