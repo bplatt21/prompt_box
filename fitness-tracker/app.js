@@ -27,6 +27,10 @@ function isWeightUnit(unit) {
   return WEIGHT_UNITS.includes((unit || '').trim().toLowerCase());
 }
 
+function isWeightGoal(goal) {
+  return goal.weightMode === true || isWeightUnit(goal.unit);
+}
+
 function todayStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -409,7 +413,7 @@ function computeBarChartLayout(entries, target, weightGoal) {
 }
 
 function chartSpecForGoal(goal) {
-  return { entries: goal.entries, target: goal.target, unit: goal.unit || '', name: goal.name, weightGoal: isWeightUnit(goal.unit) };
+  return { entries: goal.entries, target: goal.target, unit: goal.unit || '', name: goal.name, weightGoal: isWeightGoal(goal) };
 }
 
 function chartSpecForBmi() {
@@ -705,7 +709,7 @@ function renderMetricDetail(goal) {
   </div>
   ${renderMeter(pct, achieved, achieved ? 'Goal reached' : `${pct}% to goal`)}`;
 
-  const weightGoal = isWeightUnit(goal.unit);
+  const weightGoal = isWeightGoal(goal);
   const showSets = entries.some(e => e.reps != null || (Array.isArray(e.values) && e.values.length > 1));
 
   const rows = entries.map(e => {
@@ -1097,6 +1101,7 @@ function renderAddGoalModal() {
           <input type="number" name="target" step="any" placeholder="10" />
         </label>
       </div>
+      <label class="checkbox-row"><input type="checkbox" name="weightMode" /> Weight exercise — log weight + rep count separately</label>
     </div>
     <div id="skill-fields" hidden>
       <label>Milestones (one per line, optional)
@@ -1124,9 +1129,11 @@ function renderLogEntryModal() {
     </div>`).join('');
 
   if (goal.type === 'metric') {
-    const isWeight = isWeightUnit(goal.unit);
+    const isWeight = isWeightGoal(goal);
     const unitLabel = escapeHtml((goal.unit || 'unit').trim());
-    const repsForEdit = editEntry && editEntry.reps != null ? editEntry.reps : '';
+    const repsForEdit = editEntry && editEntry.reps != null
+      ? editEntry.reps
+      : (isWeight && editEntry && editValues.length > 1 ? editValues.slice(1)[0] : '');
     return `
     <form data-form="log-metric-entry" data-goal-id="${goal.id}" ${editEntry ? `data-entry-id="${editEntry.id}"` : ''}>
       <h2>${editEntry ? 'Edit measurement' : 'Log a measurement'}</h2>
@@ -1206,7 +1213,8 @@ function renderEditGoalModal() {
       <label>Target value
         <input type="number" name="target" step="any" value="${goal.target}" required />
       </label>
-    </div>` : '';
+    </div>
+    <label class="checkbox-row"><input type="checkbox" name="weightMode" ${goal.weightMode ? 'checked' : ''} /> Weight exercise — log weight + rep count separately</label>` : '';
   return `
   <form data-form="edit-goal" data-goal-id="${goal.id}">
     <h2>Edit goal</h2>
@@ -1502,6 +1510,7 @@ function handleAddGoal(data) {
       unit: (data.get('unit') || '').trim(),
       direction: data.get('direction') === 'increase' ? 'increase' : 'decrease',
       target,
+      weightMode: data.get('weightMode') === 'on',
       createdAt: now,
       entries: []
     };
@@ -1612,6 +1621,7 @@ function handleEditGoal(goalId, data) {
     if (!isNaN(target)) goal.target = target;
     goal.unit = (data.get('unit') || '').trim();
     goal.direction = data.get('direction') === 'increase' ? 'increase' : 'decrease';
+    goal.weightMode = data.get('weightMode') === 'on';
   }
   saveState();
   ui.modal = null;
